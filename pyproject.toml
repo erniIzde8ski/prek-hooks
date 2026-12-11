@@ -1,0 +1,51 @@
+[project]
+name = "prek-hooks"
+version = "0.1.0"
+description = "Prek hooks for python repositories."
+readme = "README.md"
+authors = [
+    { name = "Erni Izdebski", email = "izdebski@andrews.edu" }
+]
+requires-python = ">=3.15"
+dependencies = []
+license-files = ["LICENSE"]
+
+[project.scripts]
+prek-hooks = "prek_hooks:main"
+
+[build-system]
+requires = ["uv_build>=0.13.13,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 90
+
+[tool.ruff.format]
+docstring-code-format = true
+line-ending = "lf"
+skip-magic-trailing-comma = true
+
+[tool.ruff.lint.isort]
+force-single-line = true
+
+[tool.ruff.lint.per-file-ignores]
+"**/*.pyi" = []
+
+[tool.isort]
+profile = "black"
+line_length = 90
+force_single_line = true
+
+[tool.basedpyright]
+pythonVersion = "3.15"
+reportImplicitStringConcatenation = false
+
+[[tool.basedpyright.executionEnvironments]]
+root = "typings/"
+reportExplicitAny = false
+
+[dependency-groups]
+dev = [
+    "prek>=0.6.1",
+    "uv>=0.13.14",
+]

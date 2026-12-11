@@ -1,0 +1,63 @@
+default_install_hook_types: ["pre-commit", "pre-push"]
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: "v6.0.0"
+    hooks:
+      - id: check-yaml
+      - id: end-of-file-fixer
+        exclude: "\\.basedpyright/baseline\\.json$"
+      - id: trailing-whitespace
+  - repo: https://github.com/biomejs/pre-commit
+    rev: "v2.6.10"
+    hooks:
+      - id: biome-check
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: "v0.17.7"
+    hooks:
+      - id: ruff-check
+        args: [--fix]
+      - id: ruff-format
+  - repo: https://github.com/PyCQA/isort
+    rev: "10.0.0b3"
+    hooks:
+      - id: isort
+  - repo: https://github.com/asottile/pyupgrade
+    rev: v3.22.0
+    hooks:
+      - id: pyupgrade
+        args: [--py315-plus]
+        types: [file]
+        types_or: [python, pyi]
+  - repo: https://github.com/DetachHead/basedpyright-prek-mirror
+    rev: 1.40.2
+    hooks:
+      - id: basedpyright
+        additional_dependencies: &pyDeps
+          - anyio>=4.14.2
+          - async-lru>=2.4.0
+          - basedpyright>=1.23.2
+          - pytest-case>=1.0.0
+          - pytest>=8.3.4,<9.0.0
+          - typing_extensions>=4.12.2
+        pass_filenames: false
+        # pytest is our longest running hook, and there's no point in running it
+        # should pyright fail first
+        fail_fast: true
+  - repo: local
+    hooks:
+      - id: pytest
+        name: pytest-doctest
+        entry: pytest -v --doctest-modules
+        description: "Doctesting with pytest"
+        language: python
+        types_or: [python]
+        pass_filenames: false
+        additional_dependencies: *pyDeps
+      - id: pytest
+        name: pytest
+        entry: pytest -v
+        description: "Run Python tests with Pytest"
+        language: python
+        types_or: [python]
+        pass_filenames: false
+        additional_dependencies: *pyDeps

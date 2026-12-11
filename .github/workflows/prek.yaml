@@ -1,0 +1,11 @@
+name: Pre-commit hooks
+on: [push]
+jobs:
+  prek:
+    name: prek-action
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+      - name: Run `prek`
+        uses: j178/prek-action@v2.0.0
