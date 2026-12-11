@@ -62,8 +62,7 @@ repos:
         pass_filenames: false
         additional_dependencies: *pyDeps
         language_version: "3.15"
+  - repo: https://github.com/astral-sh/uv-pre-commit
+    rev: 0.13.14
+    hooks:
       - id: uv-sync
-        name: uv-sync
-        entry: uv sync
-        language: system
-        pass_filenames: false
