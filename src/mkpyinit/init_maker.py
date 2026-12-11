@@ -1,14 +1,11 @@
-import asyncio
 import logging
 import re
 from collections.abc import AsyncGenerator
 from collections.abc import Iterable
-from pathlib import Path
 from typing import TypeVar
 
-from black import Mode
-from black import format_str
-from black.mode import TargetVersion
+import anyio
+from anyio import Path
 
 from .error import AstError
 from .error import Errors
@@ -23,34 +20,36 @@ logger = logging.getLogger(__name__)
 
 T = TypeVar("T")
 
-__all__ = ["InitGenerator", "InitResult"]
+__all__ = ["InitMaker", "InitResult"]
 
 InitResult = Result[None, Errors[AstError | ResolutionError]]
 
 
-class InitGenerator:
-    """Generates `__init__.py` files for a set of directories."""
+class InitMaker:
+    """Makes `__init__.py` files for a set of directories."""
 
-    __tasks: dict[Path, asyncio.Task[InitResult]]
+    _results: dict[Path, InitResult]
+    _resolved: dict[Path, anyio.Event]
 
     def __init__(self, dirs: Iterable[Path]) -> None:
-        self.__tasks = tasks = {}
-        for dir in dirs:
-            task = asyncio.create_task(self.__generate_init_file(dir))
-            tasks[dir] = task
+        self._dirs: tuple[Path, ...] = tuple(dirs)
+        self._results = {}
+        self._resolved = {dir: anyio.Event() for dir in self._dirs}
 
     @staticmethod
-    def __find_relative_imports(dir: Path) -> Iterable[tuple[Path, str]]:
+    async def __find_relative_imports(dir: Path) -> AsyncGenerator[tuple[Path, str]]:
         """Finds relative imports within a module."""
-        for path in dir.iterdir():
+        async_dir = anyio.Path(dir)
+        async for async_path in async_dir.iterdir():
+            path = Path(async_path)
             if (
-                path.is_dir()
+                await async_path.is_dir()
                 and re.match(patterns.PythonImportModule, path.name)
-                and (path / "__init__.py").exists()
+                and await anyio.Path(path / "__init__.py").exists()
             ):
                 yield (path / "__init__.py", path.name)
             elif (
-                path.is_file()
+                await async_path.is_file()
                 and re.match(patterns.PythonImportFile, path.name) is not None
             ):
                 yield (path, path.name.removesuffix(path.suffix))
@@ -92,37 +91,27 @@ class InitGenerator:
             pattern_literals.DirectiveTemplateClose,
         )
 
-        return format_str(
-            "\n".join(res),
-            mode=Mode(
-                line_length=90,
-                target_versions={
-                    TargetVersion.PY310,
-                    TargetVersion.PY311,
-                    TargetVersion.PY312,
-                },
-                magic_trailing_comma=False,
-            ),
-        )
+        return "\n".join(res)
 
     async def __generate_init_file(self, dir: Path) -> InitResult:
         imports: dict[str, list[str]] = {}
         errors: Errors[AstError | ResolutionError] = Errors()
 
-        for path, import_module_name in self.__find_relative_imports(dir):
+        async for path, import_module_name in self.__find_relative_imports(dir):
             # resolve dependencies on other things that should be updated
             if path.name == "__init__.py":
-                task = self.__tasks.get(path.parent)
-                if task and not task.done():
+                resolved = self._resolved.get(path.parent)
+                if resolved is not None:
                     logger.debug(
                         f"{dir.name}: waiting on resolution of {import_module_name}"
                     )
-                    task_code, _ = await task
+                    await resolved.wait()
+                    task_code, _ = self._results[path.parent]
                     if task_code == ResultStatus.FAILURE:
                         errors.append(ResolutionError())
                         continue
 
-            res = extract_export_declarations(path)
+            res = await extract_export_declarations(path)
             match res:
                 case (ResultStatus.SUCCESS, import_values):
                     imports[import_module_name] = import_values
@@ -138,16 +127,23 @@ class InitGenerator:
             logger.debug(f"{dir.name}: scanned {import_module_name}")
 
         if errors:
-            return (ResultStatus.FAILURE, errors)
+            result = (ResultStatus.FAILURE, errors)
+            self._results[dir] = result
+            self._resolved[dir].set()
+            return result
 
         init_path = dir / "__init__.py"
         template_text = self.__generate_template_text(imports)
+        ainit_path = anyio.Path(init_path)
 
-        if not init_path.exists():
-            _ = init_path.write_text(template_text)
-            return (ResultStatus.SKIPPED, None)
+        if not await ainit_path.exists():
+            _ = await ainit_path.write_text(template_text)
+            result = (ResultStatus.SKIPPED, None)
+            self._results[dir] = result
+            self._resolved[dir].set()
+            return result
         else:
-            old_file_text = init_path.read_text()
+            old_file_text = await ainit_path.read_text()
             old_file_lines = iter(old_file_text.splitlines())
             new_file_lines: list[str] = []
 
@@ -156,7 +152,10 @@ class InitGenerator:
                 if re.match(patterns.DirectiveTemplateStart, stripped):
                     break
                 elif re.match(patterns.DirectiveIgnore, stripped):
-                    return (ResultStatus.IGNORED, None)
+                    result = (ResultStatus.IGNORED, None)
+                    self._results[dir] = result
+                    self._resolved[dir].set()
+                    return result
                 else:
                     new_file_lines.append(line)
 
@@ -169,11 +168,29 @@ class InitGenerator:
             new_file_lines.extend(old_file_lines)
             new_file_text = "\n".join(new_file_lines)
             if old_file_text == new_file_text:
-                return (ResultStatus.SKIPPED, None)
+                result = (ResultStatus.SKIPPED, None)
+                self._results[dir] = result
+                self._resolved[dir].set()
+                return result
             else:
-                _ = init_path.write_text(new_file_text)
-                return (ResultStatus.SUCCESS, None)
+                _ = await ainit_path.write_text(new_file_text)
+                result = (ResultStatus.SUCCESS, None)
+                self._results[dir] = result
+                self._resolved[dir].set()
+                return result
 
     async def __aiter__(self) -> AsyncGenerator[tuple[Path, InitResult]]:
-        for path, callback in self.__tasks.items():
-            yield (path, await callback)
+        async with anyio.create_task_group() as task_group:
+            for dir in self._dirs:
+                _ = task_group.start_soon(self.__generate_and_resolve, dir)
+
+        for path in self._dirs:
+            yield (path, self._results[path])
+
+    async def __generate_and_resolve(self, dir: Path) -> None:
+        try:
+            _ = await self.__generate_init_file(dir)
+        finally:
+            if dir not in self._results:
+                self._results[dir] = (ResultStatus.FAILURE, Errors())
+            self._resolved[dir].set()

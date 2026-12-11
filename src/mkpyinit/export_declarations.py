@@ -1,7 +1,8 @@
 import ast
 import re
-from pathlib import Path
 from typing import overload
+
+from anyio import Path
 
 from .error import AstError
 from .patterns import patterns
@@ -14,22 +15,27 @@ ExportResult = Result[list[str], AstError]
 
 
 @overload
-def extract_export_declarations(path: Path, /) -> ExportResult:
+async def extract_export_declarations(path: Path, /) -> ExportResult:
     """Parses the AST at the given path and searches it for an `__all__` declaration."""
 
 
 @overload
-def extract_export_declarations(text: str, /) -> ExportResult:
+async def extract_export_declarations(text: str, /) -> ExportResult:
     """Parses the given AST and searches it for an `__all__` declaration."""
 
 
-def extract_export_declarations(arg0: Path | str, /) -> ExportResult:
+async def extract_export_declarations(arg0: Path | str, /) -> ExportResult:
     if isinstance(arg0, Path):
         path = arg0
-        module_contents = arg0.read_text()
+        module_contents = await arg0.read_text()
     else:
         path = None
         module_contents = arg0
+
+    return _extract_export_declarations(module_contents, path)
+
+
+def _extract_export_declarations(module_contents: str, path: Path | None) -> ExportResult:
 
     if re.search(patterns.DirectiveIgnore, module_contents):
         return (ResultStatus.IGNORED, None)

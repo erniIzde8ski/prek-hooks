@@ -1,8 +1,9 @@
 import ast
 from collections.abc import Iterable
-from pathlib import Path
 
-__all__ = ["AstError", "Errors"]
+from anyio import Path
+
+__all__ = ["AstError", "Errors", "ResolutionError"]
 
 
 class AstError(SyntaxError):

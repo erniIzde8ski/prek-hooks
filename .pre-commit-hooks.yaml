@@ -1,0 +1,6 @@
+- id: mkpyinit
+  entry: mkpyinit
+  language: python
+  types_or: [python, pyi]
+  name: Generate `__init__.py` files
+  require_serial: true

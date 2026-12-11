@@ -8,9 +8,11 @@ __all__ = [
     "Err",
     "Errors",
     "ExportResult",
-    "InitGenerator",
+    "Formatter",
+    "InitMaker",
     "InitResult",
     "Ok",
+    "ResolutionError",
     "Result",
     "ResultStatus",
     "app",
@@ -23,10 +25,12 @@ from .app import app
 from .async_wrapper import async_wrapper
 from .error import AstError
 from .error import Errors
+from .error import ResolutionError
 from .export_declarations import ExportResult
 from .export_declarations import extract_export_declarations
-from .init_generator import InitGenerator
-from .init_generator import InitResult
+from .format import Formatter
+from .init_maker import InitMaker
+from .init_maker import InitResult
 from .patterns import patterns
 from .result import Empty
 from .result import Err
