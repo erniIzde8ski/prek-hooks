@@ -33,12 +33,10 @@ repos:
     hooks:
       - id: basedpyright
         additional_dependencies: &pyDeps
-          - anyio>=4.14.2
-          - async-lru>=2.4.0
           - basedpyright>=1.23.2
-          - pytest-case>=1.0.0
-          - pytest>=8.3.4,<9.0.0
-          - typing_extensions>=4.12.2
+          - black>=26.12.0
+          - pytest>=9.0.0
+          - typer>=0.29.3
         pass_filenames: false
         # pytest is our longest running hook, and there's no point in running it
         # should pyright fail first
@@ -53,6 +51,7 @@ repos:
         types_or: [python]
         pass_filenames: false
         additional_dependencies: *pyDeps
+        language_version: "3.15"
       - id: pytest
         name: pytest
         entry: pytest -v
@@ -61,3 +60,4 @@ repos:
         types_or: [python]
         pass_filenames: false
         additional_dependencies: *pyDeps
+        language_version: "3.15"

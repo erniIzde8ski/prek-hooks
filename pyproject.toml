@@ -3,15 +3,19 @@ name = "prek-hooks"
 version = "0.1.0"
 description = "Prek hooks for python repositories."
 readme = "README.md"
-authors = [
-    { name = "Erni Izdebski", email = "izdebski@andrews.edu" }
-]
 requires-python = ">=3.15"
-dependencies = []
+dependencies = ["black>=26.12.0", "typer>=0.29.3"]
 license-files = ["LICENSE"]
 
+[[project.authors]]
+name = "Erni Izdebski"
+email = "izdebski@andrews.edu"
+
+[dependency-groups]
+dev = ["prek>=0.6.1", "pytest>=9.2.0", "uv>=0.13.14"]
+
 [project.scripts]
-prek-hooks = "prek_hooks:main"
+mkpyinit = "mkpyinit.app:app"
 
 [build-system]
 requires = ["uv_build>=0.13.13,<0.14.0"]
@@ -44,8 +48,5 @@ reportImplicitStringConcatenation = false
 root = "typings/"
 reportExplicitAny = false
 
-[dependency-groups]
-dev = [
-    "prek>=0.6.1",
-    "uv>=0.13.14",
-]
+[tool.pytest]
+pythonpath = ["src"]
